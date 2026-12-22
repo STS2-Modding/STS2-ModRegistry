@@ -1,0 +1,89 @@
+<script setup lang="ts">
+import { computed, reactive, ref } from 'vue'
+import { RouterLink } from 'vue-router'
+import { registry } from '../store'
+import { emptyFilters, filterMods, modDisplayName, sortMods, type SortKey } from '../lib/search'
+import { latestOf, recommendationsFor, versionsText, worstSeverity } from '../lib/registry'
+import { label, t } from '../lib/i18n'
+import SeverityBadge from '../components/SeverityBadge.vue'
+import ContributeButtons from '../components/ContributeButtons.vue'
+
+const f = reactive(emptyFilters())
+const sort = ref<SortKey>('name')
+const mods = computed(() => registry.value?.mods ?? [])
+const recs = computed(() => registry.value?.recommendations ?? [])
+const categories = computed(() => [...new Set(mods.value.map((m) => m.category ?? 'unclassified'))].sort())
+const rows = computed(() => sortMods(filterMods(mods.value, recs.value, f), recs.value, sort.value))
+const reset = () => Object.assign(f, emptyFilters())
+const sevOf = (id: string) => worstSeverity(recommendationsFor(registry.value!, id))
+</script>
+
+<template>
+  <section>
+    <div class="toolbar card">
+      <label class="field grow">
+        <span>{{ t('list.search') }}</span>
+        <input type="search" v-model="f.query" :placeholder="t('list.search')" />
+      </label>
+      <label class="field">
+        <span>{{ t('list.category') }}</span>
+        <select v-model="f.category">
+          <option value="">{{ t('list.all') }}</option>
+          <option v-for="c in categories" :key="c" :value="c">{{ label('category', c) }}</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>{{ t('list.compat') }}</span>
+        <select v-model="f.compat">
+          <option value="">{{ t('list.all') }}</option>
+          <option value="any">{{ t('compat.any') }}</option>
+          <option value="critical">{{ t('compat.critical') }}</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>{{ t('list.source') }}</span>
+        <select v-model="f.source">
+          <option value="">{{ t('list.all') }}</option>
+          <option value="steam">{{ t('source.steam') }}</option>
+          <option value="nexus">{{ t('source.nexus') }}</option>
+          <option value="github">{{ t('source.github') }}</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>{{ t('list.sort') }}</span>
+        <select v-model="sort">
+          <option value="name">{{ t('sort.name') }}</option>
+          <option value="category">{{ t('sort.category') }}</option>
+          <option value="severity">{{ t('sort.severity') }}</option>
+        </select>
+      </label>
+    </div>
+
+    <p class="count" role="status">{{ t('list.count', { shown: rows.length, total: mods.length }) }}</p>
+
+    <div v-if="rows.length === 0" class="card empty">
+      <p>{{ t('list.empty') }}</p>
+      <button type="button" @click="reset">{{ t('list.reset') }}</button>
+    </div>
+    <ul v-else class="plain mod-list">
+      <li v-for="m in rows" :key="m.id" class="card mod-row">
+        <div class="mod-main">
+          <RouterLink class="mod-name" :to="{ name: 'mod', params: { id: m.id } }">{{ modDisplayName(m) }}</RouterLink>
+          <code class="mod-id">{{ m.id }}</code>
+        </div>
+        <div class="chips">
+          <span class="chip">{{ label('category', m.category ?? 'unclassified') }}</span>
+          <span class="chip">{{ label('sync', m.syncPolicy) }}</span>
+          <span v-if="versionsText(m.versions)" class="chip">{{ t('list.versions') }}: {{ versionsText(m.versions) }}</span>
+          <template v-if="sevOf(m.id)">
+            <SeverityBadge :severity="sevOf(m.id)" />
+            <span class="chip">{{ t('list.hasRec') }}</span>
+            <span v-for="l in latestOf(registry!, m.id)" :key="l.id" class="chip">{{ t('list.latest', l) }}</span>
+          </template>
+        </div>
+      </li>
+    </ul>
+
+    <ContributeButtons class="bottom-cta" />
+  </section>
+</template>

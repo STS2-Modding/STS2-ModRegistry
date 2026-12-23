@@ -99,3 +99,84 @@ describe('detail view', () => {
     expect(w.text()).toContain('Desync!')
   })
 })
+
+describe('entries of a newer kind', () => {
+  const many = normalizeRegistry({
+    baseLanguage: 'en',
+    mods: [
+      { id: 'Old', name: 'Old Mod', category: 'content', syncPolicy: 'shared' },
+      { id: 'ws-100', name: 'Aa Guessed', category: 'content', classification: 'inferred', manifestIds: ['Old'], manifestSource: 'installed', sources: { steamWorkshop: { publishedFileId: '100' } } },
+      { id: 'ws-101', name: 'Unknown Id', category: 'unclassified', classification: 'unverified', manifestIds: null, sources: { steamWorkshop: { publishedFileId: '777' } } },
+      ...Array.from({ length: 150 }, (_, i) => ({ id: `ws-9${i}`, name: `Filler ${i}`, classification: 'inferred', manifestIds: null, sources: { steamWorkshop: { publishedFileId: `9${i}` } } })),
+    ],
+    recommendations: [{ id: 'r', targets: [{ id: 'Old' }], severity: 'recommended', reason: { en: 'Use the patch' }, recommend: { id: 'Fix', name: 'Fix Patch', kind: 'patch' } }],
+  })
+
+  it('shows how sure a classification is and never a sync policy for a guess', async () => {
+    registry.value = many
+    const w = await mountAt('/')
+    expect(w.text()).toContain('Inferred')
+    expect(w.text()).toContain('Unverified')
+    const guessed = w.findAll('.mod-row').find((r) => r.text().includes('Aa Guessed'))!
+    expect(guessed.text()).not.toContain('Not set')
+    expect(guessed.text()).toContain('Recommended')   // found by its manifest id
+  })
+
+  it('draws the list in steps', async () => {
+    registry.value = many
+    const w = await mountAt('/')
+    expect(w.findAll('.mod-row')).toHaveLength(100)
+    await w.find('.more button').trigger('click')
+    expect(w.findAll('.mod-row')).toHaveLength(153)
+  })
+
+  it('searches by Workshop ID and manifest ID, and filters by how sure', async () => {
+    registry.value = many
+    const w = await mountAt('/')
+    await w.find('input[type=search]').setValue('777')
+    expect(w.findAll('.mod-row')).toHaveLength(1)
+    await w.find('input[type=search]').setValue('')
+    const selects = w.findAll('select')
+    const status = selects.find((s) => s.text().includes('Confirmed'))!
+    await status.setValue('confirmed')
+    expect(w.findAll('.mod-row')).toHaveLength(1)
+  })
+
+  it('the detail page tells the registry ID from the manifest IDs and links the same MOD', async () => {
+    registry.value = many
+    const w = await mountAt('/mod/ws-100')
+    expect(w.text()).toContain('Registry ID')
+    expect(w.text()).toContain('MOD manifest ID')
+    expect(w.text()).toContain('Read from files already installed')
+    expect(w.text()).toContain('Other entries for the same MOD')
+    expect(w.text()).toContain('Old Mod')
+    expect(w.text()).toContain('Fix Patch')
+    const unknown = await mountAt('/mod/ws-101')
+    expect(unknown.text()).toContain('Unknown')
+    expect(unknown.text()).toContain('never makes a MOD required')
+  })
+})
+
+describe('entries that disagree', () => {
+  const clash = normalizeRegistry({
+    baseLanguage: 'en',
+    mods: [
+      { id: 'ws-1', name: 'One', category: 'content', classification: 'inferred', manifestIds: ['Same'], manifestStatus: 'confirmed', sources: { steamWorkshop: { publishedFileId: '1' } } },
+      { id: 'ws-2', name: 'Two', category: 'audio', classification: 'inferred', manifestIds: ['Same'], manifestStatus: 'confirmed', sources: { steamWorkshop: { publishedFileId: '2' } } },
+      { id: 'ws-3', name: 'Three', category: 'audio', classification: 'inferred', manifestIds: ['Alone'], manifestStatus: 'inferred', sources: { steamWorkshop: { publishedFileId: '3' } } },
+    ],
+    recommendations: [],
+  })
+
+  it('marks them in the list and explains it on the page', async () => {
+    registry.value = clash
+    const w = await mountAt('/')
+    expect(w.findAll('.chip-review')).toHaveLength(2)
+    const page = await mountAt('/mod/ws-1')
+    expect(page.text()).toContain('Needs review')
+    expect(page.text()).toContain('does not use this entry')
+    const alone = await mountAt('/mod/ws-3')
+    expect(alone.text()).not.toContain('Needs review')
+    expect(alone.text()).toContain('How sure the manifest ID is')
+  })
+})

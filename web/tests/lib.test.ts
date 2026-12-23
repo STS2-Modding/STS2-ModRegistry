@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyFilters, filterMods, sortMods } from '../src/lib/search'
 import { releaseLink, sourceLinks, links } from '../src/lib/links'
-import { latestOf, normalizeRegistry, recommendationsFor, worstSeverity } from '../src/lib/registry'
+import { classificationOf, latestOf, manifestIdsOf, needsReview, normalizeRegistry, recommendationsFor, sameModAs, sureness, worstSeverity } from '../src/lib/registry'
 import { detectInitial, fallbackChain, formatMessage, pickLocalized, translate } from '../src/lib/i18n'
 import type { Mod, Recommendation } from '../src/lib/types'
 
@@ -119,5 +119,66 @@ describe('release pages and latest releases', () => {
     ] })
     expect(latestOf(reg, 'M')).toEqual([{ id: 'a', name: 'P', version: '1.0.0' }])
     expect(latestOf(reg, 'Other')).toEqual([])
+  })
+})
+
+describe('registry ids and manifest ids', () => {
+  const old: Mod = { id: 'Old' }
+  const guessed: Mod = { id: 'ws-1', manifestIds: ['Old', 'Other'], classification: 'inferred' }
+  const lost: Mod = { id: 'ws-2', manifestIds: null }
+  const reg = normalizeRegistry({ mods: [old, guessed, lost], recommendations: [{ id: 'r', targets: [{ id: 'Other' }], severity: 'optional' }] })
+
+  it('an older entry is named by its id, a newer one by its manifest ids, an unknown one by none', () => {
+    expect(manifestIdsOf(old)).toEqual(['Old'])
+    expect(manifestIdsOf(guessed)).toEqual(['Old', 'Other'])
+    expect(manifestIdsOf(lost)).toEqual([])
+  })
+
+  it('recommendations follow the manifest ids, not the registry id', () => {
+    expect(recommendationsFor(reg, guessed)).toHaveLength(1)
+    expect(recommendationsFor(reg, lost)).toHaveLength(0)
+    expect(recommendationsFor(reg, 'Other')).toHaveLength(1)
+  })
+
+  it('a missing classification is confirmed, and entries sharing a manifest id are found', () => {
+    expect(classificationOf(old)).toBe('confirmed')
+    expect(classificationOf(guessed)).toBe('inferred')
+    expect(classificationOf({ id: 'x', classification: 'whatever' })).toBe('confirmed')
+    expect(sameModAs(reg, old).map((m) => m.id)).toEqual(['ws-1'])
+    expect(sameModAs(reg, lost)).toEqual([])
+  })
+
+  it('filters by how sure and by Workshop id', () => {
+    const w: Mod = { id: 'ws-3', manifestIds: null, classification: 'unverified', sources: { steamWorkshop: { publishedFileId: '4242' } } }
+    expect(filterMods([old, guessed, w], [], { ...emptyFilters(), status: 'confirmed' })).toEqual([old])
+    expect(filterMods([old, guessed, w], [], { ...emptyFilters(), query: '4242' })).toEqual([w])
+    expect(filterMods([old, guessed, w], [], { ...emptyFilters(), query: 'other' })).toEqual([guessed])
+  })
+})
+
+describe('entries that disagree', () => {
+  const mk = (id: string, ids: string[], category: string, classification = 'inferred', manifestStatus = 'confirmed'): Mod =>
+    ({ id, manifestIds: ids, category, classification, manifestStatus })
+  const order = (mods: Mod[]) => needsReview(normalizeRegistry({ mods, recommendations: [] }))
+
+  it('flags equally sure entries that disagree, whatever the order', () => {
+    const a = mk('ws-1', ['Same'], 'content'), b = mk('ws-2', ['Same'], 'audio')
+    expect([...order([a, b])].sort()).toEqual(['ws-1', 'ws-2'])
+    expect([...order([b, a])].sort()).toEqual(['ws-1', 'ws-2'])
+  })
+
+  it('does not flag entries that agree or a more certain one', () => {
+    expect(order([mk('ws-1', ['Same'], 'content'), mk('ws-2', ['Same'], 'content')]).size).toBe(0)
+    expect(order([mk('ws-1', ['Same'], 'content'), { id: 'Same', category: 'audio', syncPolicy: 'optional' }]).size).toBe(0)
+  })
+
+  it('keeps the certainty of the manifest id apart from that of the category', () => {
+    const idGuess = mk('ws-1', ['Same'], 'content', 'confirmed', 'inferred')
+    const sure = mk('ws-2', ['Same'], 'audio', 'confirmed', 'confirmed')
+    expect(sureness(idGuess)).toBe(1)
+    expect(sureness(sure)).toBe(0)
+    expect(order([idGuess, sure]).size).toBe(0)
+    expect(sureness({ id: 'Old' })).toBe(0)
+    expect(sureness({ id: 'ws-3', manifestIds: ['X'] })).toBe(2)
   })
 })

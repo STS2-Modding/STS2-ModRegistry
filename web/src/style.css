@@ -41,6 +41,9 @@ button { cursor: pointer; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .chip { display: inline-block; background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; font-size: .85rem; margin: 0 6px 4px 0; overflow-wrap: anywhere; }
 .chips .chip { margin: 0; }
+.chip-guess { border-style: dashed; color: var(--muted, inherit); }
+.more { text-align: center; margin: 12px 0; }
+.chip-review { border-color: #c9a227; }
 .badge { display: inline-block; border-radius: 4px; padding: 1px 9px; font-weight: 700; font-size: .85rem; border: 1px solid currentColor; white-space: nowrap; }
 .sev-critical { color: var(--crit); background: var(--crit-bg); }
 .sev-recommended { color: var(--rec); background: var(--rec-bg); }

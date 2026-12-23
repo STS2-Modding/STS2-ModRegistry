@@ -12,6 +12,8 @@ import sys
 CATEGORIES = {"gameplay", "content", "library", "compatibility", "character-skin", "card-skin", "voice", "audio", "interface",
               "utility", "unclassified"}
 SYNC_POLICIES = {"shared", "optional", "local"}
+CLASSIFICATIONS = {"confirmed", "inferred", "unverified"}
+MANIFEST_SOURCES = {"installed", "repository"}
 SEVERITIES = {"critical", "recommended", "optional"}
 KINDS = {"mod", "patch", "plugin"}
 ID = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
@@ -159,14 +161,52 @@ def check_latest(latest, kind, accepted, where, errors, base):
         errors.append(f"{where}.version: the latest version must be one that recommend.versions accepts")
 
 
+def check_identity(mod, where, errors):
+    """The registry id is the entry's own name. The MOD's manifest ids are separate: a list, or null when not known.
+    An entry without the field is an older one whose id is also the manifest id."""
+    if "manifestIds" in mod:
+        ids = mod["manifestIds"]
+        if ids is not None:
+            if not (isinstance(ids, list) and 1 <= len(ids) <= 8 and len(set(ids)) == len(ids) and all(
+                    isinstance(i, str) and ID.match(i) for i in ids)):
+                errors.append(f"{where}: manifestIds must be null or 1 to 8 different ids")
+            elif mod.get("manifestSource") not in MANIFEST_SOURCES:
+                errors.append(f"{where}: manifestSource must be one of {sorted(MANIFEST_SOURCES)} when manifestIds is given")
+            elif mod.get("manifestStatus") not in CLASSIFICATIONS:
+                errors.append(f"{where}: manifestStatus (confirmed, inferred or unverified) is required when manifestIds is given")
+        elif "manifestSource" in mod or mod.get("manifestStatus", "unverified") != "unverified":
+            errors.append(f"{where}: manifestSource and a manifestStatus other than unverified are only for known manifestIds")
+        if not (isinstance(mod.get("sources"), dict) and "steamWorkshop" in mod["sources"]) and not ids:
+            errors.append(f"{where}: an entry with unknown manifestIds needs a Steam Workshop source to be found by")
+    elif "manifestSource" in mod or "manifestStatus" in mod:
+        errors.append(f"{where}: manifestSource and manifestStatus need manifestIds")
+    status = mod.get("classification", "confirmed")
+    if status not in CLASSIFICATIONS:
+        errors.append(f"{where}: classification must be one of {sorted(CLASSIFICATIONS)}")
+    elif status != "confirmed" and "syncPolicy" in mod:
+        errors.append(f"{where}: an entry that is not confirmed cannot have a syncPolicy")
+    elif status == "unverified" and mod.get("category", "unclassified") != "unclassified":
+        errors.append(f"{where}: an unverified entry has no category")
+    if status != "confirmed":
+        # Readers that only know the registry id (version 1.0 of DPS) match it against manifest ids. An id of this shape
+        # cannot be one, so such a reader never takes a guess for a MOD it has installed.
+        item = (mod.get("sources") or {}).get("steamWorkshop") if isinstance(mod.get("sources"), dict) else None
+        if not (isinstance(mod.get("id"), str) and re.match(r"^ws-\d{1,20}$", mod["id"]) and isinstance(item, dict)
+                and mod["id"] == "ws-" + str(item.get("publishedFileId"))):
+            errors.append(f"{where}: an entry that is not confirmed has the id ws-<Steam Workshop item id> of its own item")
+
+
 def check_mods(mods, base, errors):
     seen = set()
+    workshop = set()
     for index, mod in enumerate(mods):
         where = f"mods[{index}]"
         if not isinstance(mod, dict):
             errors.append(f"{where}: not an object")
             continue
-        unknown(mod, {"id", "name", "category", "syncPolicy", "sources", "versions", "reason", "verifiedGame"}, where, errors)
+        unknown(mod, {"id", "name", "category", "syncPolicy", "sources", "versions", "reason", "verifiedGame", "classification",
+                      "manifestIds", "manifestSource", "manifestStatus"}, where, errors)
+        check_identity(mod, where, errors)
         if check_id(mod.get("id"), where, errors):
             if mod["id"] in seen:
                 errors.append(f"{where}: id {mod['id']!r} is listed twice")
@@ -178,6 +218,11 @@ def check_mods(mods, base, errors):
             errors.append(f"{where}: syncPolicy must be one of {sorted(SYNC_POLICIES)}")
         if "sources" in mod:
             check_sources(mod["sources"], f"{where}.sources", errors)
+            item = mod["sources"].get("steamWorkshop") if isinstance(mod["sources"], dict) else None
+            if isinstance(item, dict) and isinstance(item.get("publishedFileId"), str):
+                if item["publishedFileId"] in workshop:
+                    errors.append(f"{where}: Steam Workshop item {item['publishedFileId']} is listed twice")
+                workshop.add(item["publishedFileId"])
         if "versions" in mod:
             check_versions(mod["versions"], f"{where}.versions", errors)
         if "reason" in mod:
@@ -237,6 +282,36 @@ def check_recommendations(recommendations, base, errors):
         check_text(rec.get("reason"), f"{where}.reason", errors, base)
 
 
+def manifest_ids(mod):
+    """The manifest ids an entry stands for: its own id when it is an older entry, else what it lists (maybe nothing)."""
+    ids = mod.get("manifestIds", [mod.get("id")])
+    return [i for i in ids if isinstance(i, str)] if isinstance(ids, list) else []
+
+
+def sureness(mod):
+    """How sure a finding by manifest id is: the less sure of the category and the manifest ids. 0 confirmed, 1 inferred, 2 not."""
+    order = {"confirmed": 0, "inferred": 1, "unverified": 2}
+    category = order.get(mod.get("classification", "confirmed"), 2)
+    ids = order.get(mod.get("manifestStatus", "confirmed" if "manifestIds" not in mod else "unverified"), 2)
+    return max(category, ids)
+
+
+def needs_review(data):
+    """Ids of the entries that contradict each other: the most certain entries for one manifest id disagree about the
+    category or the policy. The order of the file never settles that."""
+    groups = {}
+    for mod in data.get("mods", []):
+        for ident in manifest_ids(mod):
+            groups.setdefault(ident.lower(), []).append(mod)
+    flagged = []
+    for ident, mods in groups.items():
+        top = min(sureness(m) for m in mods)
+        best = [m for m in mods if sureness(m) == top]
+        if len({(m.get("category", "unclassified"), m.get("syncPolicy")) for m in best}) > 1:
+            flagged.extend(m["id"] for m in best if m["id"] not in flagged)
+    return flagged
+
+
 def validate(data):
     errors = []
     if not isinstance(data, dict):
@@ -268,6 +343,10 @@ def main():
     errors = validate(data)
     for error in errors:
         print(error)
+    if not errors:
+        review = needs_review(data)
+        if review:
+            print(f"{len(review)} entries need review (they disagree with another entry for the same MOD); readers give no answer for them")
     print("valid" if not errors else f"{len(errors)} problem(s)")
     return 1 if errors else 0
 

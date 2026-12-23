@@ -104,7 +104,26 @@
         "sources": { "$ref": "#/$defs/sources" },
         "versions": { "$ref": "#/$defs/versionRange" },
         "reason": { "$ref": "#/$defs/localizedText" },
-        "verifiedGame": { "type": "array", "items": { "type": "string", "maxLength": 50 } }
+        "verifiedGame": { "type": "array", "items": { "type": "string", "maxLength": 50 } },
+        "classification": {
+          "description": "How sure the category is. confirmed: somebody checked it (the default when this is left out). inferred: guessed from tags and words. unverified: nothing to go on. Only a confirmed entry can have a syncPolicy.",
+          "enum": ["confirmed", "inferred", "unverified"]
+        },
+        "manifestIds": {
+          "description": "The ids the MOD has in its own manifest, when they are known. null: not known. Left out: an older entry, whose id is also the manifest id. A MOD is also found by the Steam Workshop item it came from.",
+          "oneOf": [
+            { "type": "null" },
+            { "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } }
+          ]
+        },
+        "manifestStatus": {
+          "description": "How sure the manifest ids are, apart from how sure the category is. confirmed: read from the item's own files, or checked by hand. inferred: found in a repository that looks like its source. Required with manifestIds.",
+          "enum": ["confirmed", "inferred", "unverified"]
+        },
+        "manifestSource": {
+          "description": "Where the manifest ids were read: from files already installed, or from the MOD's public repository.",
+          "enum": ["installed", "repository"]
+        }
       }
     },
     "recommendation": {

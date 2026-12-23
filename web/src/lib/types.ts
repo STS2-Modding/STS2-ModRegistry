@@ -9,8 +9,18 @@ export interface Sources {
   github?: { repository?: string }
 }
 
+/** How sure the category is. A missing value means confirmed: older entries were all checked by hand. */
+export type Classification = 'confirmed' | 'inferred' | 'unverified'
+
 export interface Mod {
+  /** The registry's own id for this entry. Older entries use the MOD's manifest id here; see manifestIds. */
   id: string
+  classification?: Classification | string
+  /** The ids in the MOD's own manifest. null: not known. Missing: an older entry whose id is the manifest id. */
+  manifestIds?: string[] | null
+  manifestSource?: 'installed' | 'repository' | string
+  /** How sure the manifest ids are, apart from how sure the category is. */
+  manifestStatus?: Classification | string
   name?: string
   category?: Category
   syncPolicy?: SyncPolicy

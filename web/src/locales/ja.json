@@ -120,5 +120,15 @@
   "manifestSource.repository": "公開リポジトリから確認",
   "detail.manifestStatus": "Manifest ID の確かさ",
   "review.chip": "要確認",
-  "review.note": "同じ MOD の別の登録と食い違っています(分類や同期の扱いが一致しません)。登録の順番では決めず、DPS はこの MOD の分類にこの登録を使いません。"
+  "review.note": "同じ MOD の別の登録と食い違っています(分類や同期の扱いが一致しません)。登録の順番では決めず、DPS はこの MOD の分類にこの登録を使いません。",
+  "by.human": "人が確認",
+  "by.ai": "AI による判定",
+  "by.rules": "語句の規則による推定",
+  "by.ai.short": "AI",
+  "confidence.high": "確度: 高",
+  "confidence.medium": "確度: 中",
+  "detail.classifiedBy": "判定した者",
+  "detail.secondary": "副機能",
+  "detail.suggested": "同期方針の提案(AI)",
+  "detail.suggested.desc": "人が確認するまでは提案にとどまり、同期の既定にも必須にも使われません。"
 }

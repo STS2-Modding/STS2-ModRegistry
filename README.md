@@ -27,6 +27,10 @@ Slay the Spire 2 の MOD について、**分類・共有の方針**と、**互�
 | `id` | このレジストリでの ID。`manifestIds` がない古い項目では、MOD のマニフェストの `id` と同じです |
 | `manifestIds` | MOD のマニフェストの `id` の一覧。不明なら `null`。省略した項目は、`id` がマニフェストの `id` です。Workshop の項目に複数の MOD が入っているときは、すべて書きます |
 | `manifestSource` | `manifestIds` を読んだ場所。`installed`(導入済みのファイル)か `repository`(公開リポジトリ) |
+| `classifiedBy` | 分類をした者。`human`(人。確認済みの項目。省略時の値)、`ai`(AI がタイトル・タグ・説明文の意味から判定)、`rules`(語句の規則による推定)。`ai` と `rules` は確認済みになりません |
+| `confidence` | AI の確度(`high` / `medium`)。確度が低い判定は行わず、`unclassified` のままにします |
+| `secondaryCategories` | 主な機能のほかにある機能(最大 2 つ)。何かの判断には使いません |
+| `suggestedSyncPolicy` | AI による `syncPolicy` の提案。人が確認するまでは提案で、DPS は `syncPolicy` として使わず、必須にもしません |
 | `manifestStatus` | `manifestIds` の確かさ(分類の確かさとは別に管理)。`confirmed`(MOD のファイルから読んだ、または人が確認)、`inferred`(リポジトリの名前などからの推定)、`unverified`。`manifestIds` があるときは必須 |
 | `classification` | 分類の確かさ。`confirmed`(人が確認。省略時の値)、`inferred`(タグや説明文からの推定)、`unverified`(未確認)。`confirmed` でない項目には `syncPolicy` を付けられず、`id` は `ws-<Workshop アイテムの ID>` にします(`manifestIds` と同じ形の ID と取り違えないためです) |
 | `name` | MOD の名前(固有名詞なので翻訳しません) |

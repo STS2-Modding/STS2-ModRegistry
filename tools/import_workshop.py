@@ -129,7 +129,7 @@ def build_entry(item, installed, repositories):
     if repo:
         sources["github"] = {"repository": repo}
     entry = {"id": f"ws-{item_id}", "name": clean_name(item.get("title"), item_id), "category": category,
-             "classification": status, "manifestIds": ids}
+             "classification": status, "classifiedBy": "rules", "manifestIds": ids}
     if source:
         entry["manifestSource"] = source
         # Read from the item's own files: certain. Found in a repository by name: a guess. Both are apart from the category.

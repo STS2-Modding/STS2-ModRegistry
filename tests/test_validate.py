@@ -42,7 +42,8 @@ class Validate(unittest.TestCase):
         data["baseLanguage"] = "en"
         for item in data["mods"] + data["recommendations"]:
             if "reason" in item:
-                del item["reason"]["ja"]
+                # An entry with a reason in one language only (an AI's note) keeps it, now in the new base language.
+                item["reason"]["en"] = item["reason"].pop("ja", "text")
         self.assertEqual(validate.validate(data), [])
 
     def test_refuses(self):

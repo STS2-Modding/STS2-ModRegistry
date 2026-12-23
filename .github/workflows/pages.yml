@@ -23,6 +23,7 @@ jobs:
         run: python -I -B tools/validate.py
       - run: python -I -B tests/test_validate.py
       - run: python -I -B tests/test_import.py
+      - run: python -I -B tests/test_apply.py
       - uses: actions/setup-node@v4
         with:
           node-version: 22

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { registry } from '../store'
-import { classificationOf, manifestIdsOf, needsReview, recommendationsFor, sameModAs, severityRank, versionsText, workshopIdOf } from '../lib/registry'
+import { classificationOf, classifiedByOf, manifestIdsOf, needsReview, recommendationsFor, sameModAs, severityRank, versionsText, workshopIdOf } from '../lib/registry'
 import { label, t, tl } from '../lib/i18n'
 import { modDisplayName } from '../lib/search'
 import { releaseLink, sourceLinks } from '../lib/links'
@@ -54,11 +54,23 @@ const mine = computed(() => (mod.value ? manifestIdsOf(mod.value) : []))
         </template>
         <template v-if="workshopIdOf(mod)"><dt>{{ t('detail.workshopId') }}</dt><dd><code>{{ workshopIdOf(mod) }}</code></dd></template>
         <dt>{{ t('detail.category') }}</dt><dd>{{ label('category', mod.category ?? 'unclassified') }}</dd>
+        <template v-if="mod.secondaryCategories?.length">
+          <dt>{{ t('detail.secondary') }}</dt>
+          <dd><span v-for="c in mod.secondaryCategories" :key="c" class="chip">{{ label('category', c) }}</span></dd>
+        </template>
         <dt>{{ t('detail.classification') }}</dt>
         <dd>{{ t(`status.${status}`) }}<br /><small class="muted">{{ t(`status.${status}.desc`) }}</small></dd>
+        <dt>{{ t('detail.classifiedBy') }}</dt>
+        <dd>{{ t(`by.${classifiedByOf(mod)}`) }}<template v-if="mod.confidence"> · {{ t(`confidence.${mod.confidence}`) }}</template></dd>
         <dt>{{ t('detail.sync') }}</dt>
         <dd v-if="status === 'confirmed'">{{ label('sync', sync) }}<br /><small class="muted">{{ t(`sync.${sync && ['shared', 'optional', 'local'].includes(sync) ? sync : 'unknown'}.desc`) }}</small></dd>
-        <dd v-else>{{ t('sync.unconfirmed') }}<br /><small class="muted">{{ t('sync.unconfirmed.desc') }}</small></dd>
+        <dd v-else>
+          {{ t('sync.unconfirmed') }}<br /><small class="muted">{{ t('sync.unconfirmed.desc') }}</small>
+          <template v-if="mod.suggestedSyncPolicy">
+            <br /><span class="chip chip-guess">{{ t('detail.suggested') }}: {{ label('sync', mod.suggestedSyncPolicy) }}</span>
+            <br /><small class="muted">{{ t('detail.suggested.desc') }}</small>
+          </template>
+        </dd>
         <dt>{{ t('detail.versions') }}</dt><dd>{{ versionsText(mod.versions) || t('detail.none') }}</dd>
         <dt>{{ t('detail.verified') }}</dt>
         <dd>

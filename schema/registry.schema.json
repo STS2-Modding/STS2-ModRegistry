@@ -116,6 +116,23 @@
             { "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } }
           ]
         },
+        "classifiedBy": {
+          "description": "Who chose the category. human: a person checked it (the default when this is left out). ai: judged by an AI from the title, tags and description. rules: guessed by word rules. Only human goes with classification confirmed.",
+          "enum": ["human", "ai", "rules"]
+        },
+        "confidence": {
+          "description": "How sure an AI was of the category. A judgement it was not sure of is not made: the entry stays unclassified.",
+          "enum": ["high", "medium"]
+        },
+        "secondaryCategories": {
+          "description": "What else the MOD does besides its main category (at most two). Not used to decide anything.",
+          "type": "array", "minItems": 1, "maxItems": 2, "uniqueItems": true,
+          "items": { "enum": ["gameplay", "content", "library", "compatibility", "character-skin", "card-skin", "voice", "audio", "interface", "utility"] }
+        },
+        "suggestedSyncPolicy": {
+          "description": "A proposal for syncPolicy by an AI, for a person to check. Readers never use it as a syncPolicy, and it never makes a MOD required.",
+          "enum": ["shared", "optional", "local"]
+        },
         "manifestStatus": {
           "description": "How sure the manifest ids are, apart from how sure the category is. confirmed: read from the item's own files, or checked by hand. inferred: found in a repository that looks like its source. Required with manifestIds.",
           "enum": ["confirmed", "inferred", "unverified"]

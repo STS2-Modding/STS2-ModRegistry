@@ -3,7 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { registry } from '../store'
 import { emptyFilters, filterMods, modDisplayName, sortMods, type SortKey } from '../lib/search'
-import { classificationOf, latestOf, needsReview, recommendationsFor, versionsText, worstSeverity } from '../lib/registry'
+import { classificationOf, classifiedByOf, latestOf, needsReview, recommendationsFor, versionsText, worstSeverity } from '../lib/registry'
 import type { Mod } from '../lib/types'
 import { label, t } from '../lib/i18n'
 import SeverityBadge from '../components/SeverityBadge.vue'
@@ -89,7 +89,7 @@ const visible = computed(() => rows.value.slice(0, limit.value))
         <div class="chips">
           <span class="chip">{{ label('category', m.category ?? 'unclassified') }}</span>
           <span v-if="classificationOf(m) === 'confirmed'" class="chip">{{ label('sync', m.syncPolicy) }}</span>
-          <span v-else class="chip chip-guess">{{ t(`status.${classificationOf(m)}`) }}</span>
+          <span v-else class="chip chip-guess">{{ t(`status.${classificationOf(m)}`) }}<template v-if="classifiedByOf(m) === 'ai'"> · {{ t('by.ai.short') }}</template></span>
           <span v-if="needsReview(registry!).has(m.id)" class="chip chip-review">{{ t('review.chip') }}</span>
           <span v-if="versionsText(m.versions)" class="chip">{{ t('list.versions') }}: {{ versionsText(m.versions) }}</span>
           <template v-if="sevOf(m)">

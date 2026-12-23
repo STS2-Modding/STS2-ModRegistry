@@ -120,5 +120,15 @@
   "manifestSource.repository": "Read from the public repository",
   "detail.manifestStatus": "How sure the manifest ID is",
   "review.chip": "Needs review",
-  "review.note": "Another entry for the same MOD disagrees with this one (category or sync policy). The order of the entries does not settle it, and DPS does not use this entry to classify the MOD."
+  "review.note": "Another entry for the same MOD disagrees with this one (category or sync policy). The order of the entries does not settle it, and DPS does not use this entry to classify the MOD.",
+  "by.human": "Checked by a person",
+  "by.ai": "Judged by an AI",
+  "by.rules": "Guessed by word rules",
+  "by.ai.short": "AI",
+  "confidence.high": "Confidence: high",
+  "confidence.medium": "Confidence: medium",
+  "detail.classifiedBy": "Judged by",
+  "detail.secondary": "Also does",
+  "detail.suggested": "Proposed sync policy (AI)",
+  "detail.suggested.desc": "Only a proposal until a person checks it: it is not used as a default and never makes the MOD required."
 }

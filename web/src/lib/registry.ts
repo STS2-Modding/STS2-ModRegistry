@@ -65,6 +65,10 @@ export function needsReview(reg: Registry): Set<string> {
 export const classificationOf = (m: Mod): 'confirmed' | 'inferred' | 'unverified' =>
   m.classification === 'inferred' || m.classification === 'unverified' ? m.classification : 'confirmed'
 
+/** Who judged the category. A confirmed entry without the field was checked by a person; any other was a rule-based guess. */
+export const classifiedByOf = (m: Mod): 'human' | 'ai' | 'rules' =>
+  m.classifiedBy === 'ai' || m.classifiedBy === 'rules' || m.classifiedBy === 'human' ? m.classifiedBy : classificationOf(m) === 'confirmed' ? 'human' : 'rules'
+
 export const workshopIdOf = (m: Mod): string | undefined => m.sources?.steamWorkshop?.publishedFileId
 
 /** Other entries for the same MOD: they share a manifest id (another place it is distributed from). */

@@ -14,6 +14,8 @@ CATEGORIES = {"gameplay", "content", "library", "compatibility", "character-skin
 SYNC_POLICIES = {"shared", "optional", "local"}
 CLASSIFICATIONS = {"confirmed", "inferred", "unverified"}
 MANIFEST_SOURCES = {"installed", "repository"}
+CLASSIFIED_BY = {"human", "ai", "rules"}
+CONFIDENCES = {"high", "medium"}
 SEVERITIES = {"critical", "recommended", "optional"}
 KINDS = {"mod", "patch", "plugin"}
 ID = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
@@ -187,6 +189,28 @@ def check_identity(mod, where, errors):
         errors.append(f"{where}: an entry that is not confirmed cannot have a syncPolicy")
     elif status == "unverified" and mod.get("category", "unclassified") != "unclassified":
         errors.append(f"{where}: an unverified entry has no category")
+    # Left out: a confirmed entry was checked by a person, any other was guessed by word rules.
+    by = mod.get("classifiedBy", "human" if status == "confirmed" else "rules")
+    if by not in CLASSIFIED_BY:
+        errors.append(f"{where}: classifiedBy must be one of {sorted(CLASSIFIED_BY)}")
+    elif (by == "human") != (status == "confirmed"):
+        errors.append(f"{where}: only a confirmed entry is classified by a human, and an AI or word-rule judgement is never confirmed")
+    if "confidence" in mod and (mod["confidence"] not in CONFIDENCES or by != "ai"):
+        errors.append(f"{where}: confidence is high or medium, and only for an AI judgement")
+    if "secondaryCategories" in mod:
+        extra = mod["secondaryCategories"]
+        if not (isinstance(extra, list) and 1 <= len(extra) <= 2 and len(set(extra)) == len(extra) and all(
+                c in CATEGORIES and c != "unclassified" and c != mod.get("category") for c in extra)):
+            errors.append(f"{where}: secondaryCategories is 1 or 2 different categories other than the main one")
+        elif status != "inferred":
+            errors.append(f"{where}: secondaryCategories only go with an inferred category")
+    if "suggestedSyncPolicy" in mod:
+        if mod["suggestedSyncPolicy"] not in SYNC_POLICIES:
+            errors.append(f"{where}: suggestedSyncPolicy must be one of {sorted(SYNC_POLICIES)}")
+        elif status == "confirmed" or by == "human":
+            errors.append(f"{where}: a proposed sync policy is for entries that are not confirmed")
+        elif status == "unverified":
+            errors.append(f"{where}: an unverified entry has nothing to propose a sync policy for")
     if status != "confirmed":
         # Readers that only know the registry id (version 1.0 of DPS) match it against manifest ids. An id of this shape
         # cannot be one, so such a reader never takes a guess for a MOD it has installed.
@@ -205,7 +229,8 @@ def check_mods(mods, base, errors):
             errors.append(f"{where}: not an object")
             continue
         unknown(mod, {"id", "name", "category", "syncPolicy", "sources", "versions", "reason", "verifiedGame", "classification",
-                      "manifestIds", "manifestSource", "manifestStatus"}, where, errors)
+                      "manifestIds", "manifestSource", "manifestStatus", "classifiedBy", "confidence", "secondaryCategories",
+                      "suggestedSyncPolicy"}, where, errors)
         check_identity(mod, where, errors)
         if check_id(mod.get("id"), where, errors):
             if mod["id"] in seen:

@@ -21,6 +21,12 @@ export interface Mod {
   manifestSource?: 'installed' | 'repository' | string
   /** How sure the manifest ids are, apart from how sure the category is. */
   manifestStatus?: Classification | string
+  /** Who chose the category: a person (missing on a confirmed entry), an AI, or word rules. */
+  classifiedBy?: 'human' | 'ai' | 'rules' | string
+  confidence?: 'high' | 'medium' | string
+  secondaryCategories?: Category[]
+  /** An AI's proposal for syncPolicy. It is never used as one. */
+  suggestedSyncPolicy?: SyncPolicy
   name?: string
   category?: Category
   syncPolicy?: SyncPolicy

@@ -180,3 +180,27 @@ describe('entries that disagree', () => {
     expect(alone.text()).toContain('How sure the manifest ID is')
   })
 })
+
+describe('an entry judged by an AI', () => {
+  const ai = normalizeRegistry({
+    baseLanguage: 'ja',
+    mods: [{ id: 'ws-5', name: 'Judged', category: 'content', classification: 'inferred', classifiedBy: 'ai', confidence: 'medium',
+      secondaryCategories: ['audio'], suggestedSyncPolicy: 'shared', manifestIds: null, reason: { ja: '新しいカードを追加する。' },
+      sources: { steamWorkshop: { publishedFileId: '5' } } }],
+    recommendations: [],
+  })
+
+  it('says it is an AI judgement and keeps the proposal apart from the sync policy', async () => {
+    registry.value = ai
+    const list = await mountAt('/')
+    expect(list.text()).toContain('AI')
+    const page = await mountAt('/mod/ws-5')
+    expect(page.text()).toContain('Judged by an AI')
+    expect(page.text()).toContain('Confidence: medium')
+    expect(page.text()).toContain('Also does')
+    expect(page.text()).toContain('Proposed sync policy (AI)')
+    expect(page.text()).toContain('never makes the MOD required')
+    expect(page.text()).toContain('新しいカードを追加する。')
+    expect(page.text()).not.toContain('Shared by everyone')
+  })
+})
